@@ -774,12 +774,13 @@ VkShaderModule SceneEditor::loadShader(const char* path) const {
     if (!f) throw std::runtime_error(std::format("Cannot open shader: {}", path));
 
     const auto size = static_cast<std::size_t>(f.tellg());
-    if (size == 0 || size % sizeof(uint32_t) != 0)
+    if (size < 5 * sizeof(uint32_t) || size % sizeof(uint32_t) != 0)
         throw std::runtime_error(std::format("Not a SPIR-V file: {}", path));
 
     std::vector<uint32_t> code(size / sizeof(uint32_t));   // uint32_t storage: SPIR-V alignment for free
     f.seekg(0);
-    f.read(reinterpret_cast<char*>(code.data()), static_cast<std::streamsize>(size));
+    if (!f.read(reinterpret_cast<char*>(code.data()), static_cast<std::streamsize>(size)) || code.front() != 0x07230203u)
+        throw std::runtime_error(std::format("Invalid SPIR-V shader: {}", path));
 
     VkShaderModuleCreateInfo ci{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     ci.codeSize = size;
